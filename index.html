@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Text Test">
+<title>Text Test</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 17px/1.4 -apple-system, sans-serif; margin: 0; padding: 32px 20px; }
+  a { display: block; margin: 16px 0; padding: 16px; border-radius: 12px; background: #3b5bdb; color: #fff; text-align: center; text-decoration: none; }
+  p { margin: 8px 0; }
+</style>
+</head>
+<body>
+<h1>Daily text link test</h1>
+<p id="mode"></p>
+<p id="date"></p>
+<a id="same">Test 1: open normally</a>
+<a id="blank" target="_blank" rel="noopener">Test 2: open in new window</a>
+<script>
+  function update() {
+    var d = new Date();
+    var stamp = d.getFullYear() +
+      String(d.getMonth() + 1).padStart(2, "0") +
+      String(d.getDate()).padStart(2, "0");
+    var url = "https://www.jw.org/finder?srcid=jwlshare&wtlocale=E&prefer=lang&alias=daily-text&date=" + stamp;
+    document.getElementById("same").href = url;
+    document.getElementById("blank").href = url;
+    document.getElementById("date").textContent = "Date in link: " + stamp;
+    document.getElementById("mode").textContent = navigator.standalone
+      ? "Running from the Home Screen."
+      : "Running in the browser. Add this page to your Home Screen, then open it from the icon.";
+  }
+  update();
+  document.addEventListener("visibilitychange", update);
+</script>
+</body>
+</html>
