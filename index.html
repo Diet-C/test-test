@@ -4,37 +4,85 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Text Test">
-<title>Text Test</title>
+<meta name="apple-mobile-web-app-title" content="Daily Text">
+<link rel="manifest" href="manifest.json">
+<title>Daily Text</title>
 <style>
   :root { color-scheme: light dark; }
   body { font: 17px/1.4 -apple-system, sans-serif; margin: 0; padding: 32px 20px; }
-  a { display: block; margin: 16px 0; padding: 16px; border-radius: 12px; background: #3b5bdb; color: #fff; text-align: center; text-decoration: none; }
-  p { margin: 8px 0; }
+  a, button { display: block; box-sizing: border-box; width: 100%; margin: 16px 0; padding: 16px; border: 0; border-radius: 12px; background: #3b5bdb; color: #fff; font: inherit; text-align: center; text-decoration: none; }
+  textarea { box-sizing: border-box; width: 100%; height: 120px; font: 12px monospace; }
 </style>
 </head>
 <body>
-<h1>Daily text link test</h1>
-<p id="mode"></p>
-<p id="date"></p>
-<a id="same">Test 1: open normally</a>
-<a id="blank" target="_blank" rel="noopener">Test 2: open in new window</a>
+<h1>Daily Text</h1>
+<a id="open">Open today's text</a>
+<button id="enable">Turn on notifications</button>
+<p id="status"></p>
+<div id="result" hidden>
+  <p>Copy this into a GitHub secret named <b>PUSH_CONFIG</b>. Keep it private.</p>
+  <textarea id="config" readonly></textarea>
+  <button id="copy">Copy</button>
+</div>
 <script>
-  function update() {
+  var $ = function (id) { return document.getElementById(id); };
+  function setLink() {
     var d = new Date();
-    var stamp = d.getFullYear() +
-      String(d.getMonth() + 1).padStart(2, "0") +
-      String(d.getDate()).padStart(2, "0");
-    var url = "https://www.jw.org/finder?srcid=jwlshare&wtlocale=E&prefer=lang&alias=daily-text&date=" + stamp;
-    document.getElementById("same").href = url;
-    document.getElementById("blank").href = url;
-    document.getElementById("date").textContent = "Date in link: " + stamp;
-    document.getElementById("mode").textContent = navigator.standalone
-      ? "Running from the Home Screen."
-      : "Running in the browser. Add this page to your Home Screen, then open it from the icon.";
+    var stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+    $("open").href = "https://www.jw.org/finder?srcid=jwlshare&wtlocale=E&prefer=lang&alias=daily-text&date=" + stamp;
   }
-  update();
-  document.addEventListener("visibilitychange", update);
+  setLink();
+  document.addEventListener("visibilitychange", setLink);
+
+  function toB64(bytes) {
+    return btoa(String.fromCharCode.apply(null, bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function fromB64(s) {
+    return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), function (c) { return c.charCodeAt(0); });
+  }
+  async function getKeys() {
+    var saved = localStorage.getItem("keys");
+    if (saved) return JSON.parse(saved);
+    var pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    var keys = {
+      publicKey: toB64(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey))),
+      privateKey: (await crypto.subtle.exportKey("jwk", pair.privateKey)).d
+    };
+    localStorage.setItem("keys", JSON.stringify(keys));
+    return keys;
+  }
+  // Prepared ahead of the tap so iOS still counts the subscribe as user-initiated
+  var ready = (async function () {
+    if (!("serviceWorker" in navigator)) return null;
+    await navigator.serviceWorker.register("sw.js");
+    return { reg: await navigator.serviceWorker.ready, keys: await getKeys() };
+  })();
+
+  $("enable").onclick = async function () {
+    try {
+      if (!("PushManager" in window) || !("Notification" in window)) {
+        $("status").textContent = "Open this from the Home Screen icon first.";
+        return;
+      }
+      if (await Notification.requestPermission() !== "granted") {
+        $("status").textContent = "Notifications were not allowed. Check Settings > Notifications.";
+        return;
+      }
+      var r = await ready;
+      var old = await r.reg.pushManager.getSubscription();
+      if (old && toB64(new Uint8Array(old.options.applicationServerKey)) !== r.keys.publicKey) await old.unsubscribe();
+      var sub = await r.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64(r.keys.publicKey) });
+      $("config").value = JSON.stringify({ publicKey: r.keys.publicKey, privateKey: r.keys.privateKey, subscription: sub });
+      $("result").hidden = false;
+      $("status").textContent = "Notifications are on.";
+    } catch (e) {
+      $("status").textContent = "Error: " + e.message;
+    }
+  };
+  $("copy").onclick = async function () {
+    await navigator.clipboard.writeText($("config").value);
+    $("copy").textContent = "Copied";
+  };
 </script>
 </body>
 </html>

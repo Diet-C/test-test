@@ -1,0 +1,27 @@
+name: Daily text
+on:
+  schedule:
+    # Starts early and waits, because GitHub often runs schedules late
+    - cron: "40 5 * * *"
+      timezone: "America/New_York"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save web-push@3
+      - name: Wait until 7:10
+        if: github.event_name == 'schedule'
+        run: |
+          wait=$(( $(TZ=America/New_York date -d "07:10" +%s) - $(date +%s) ))
+          if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+      - run: node send.js
+        env:
+          PUSH_CONFIG: ${{ secrets.PUSH_CONFIG }}
