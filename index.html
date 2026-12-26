@@ -29,10 +29,12 @@
   function setLink() {
     var d = new Date();
     var stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
-    $("open").href = "https://www.jw.org/finder?srcid=jwlshare&wtlocale=E&prefer=lang&alias=daily-text&date=" + stamp;
+    $("open").href = "jwlibrary:///finder?srcid=jwlshare&wtlocale=E&prefer=lang&alias=daily-text&date=" + stamp;
   }
   setLink();
   document.addEventListener("visibilitychange", setLink);
+  // Arriving from a notification: try to jump straight into the app
+  if (location.search === "?go") location.href = $("open").href;
 
   function toB64(bytes) {
     return btoa(String.fromCharCode.apply(null, bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
